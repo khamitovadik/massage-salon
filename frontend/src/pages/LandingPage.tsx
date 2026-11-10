@@ -6,7 +6,7 @@ import {
 import Logo from '../components/Logo'
 import ThemeToggle from '../components/ThemeToggle'
 import { getAuth } from '../store/auth'
-import type { SalonService } from '../types'
+import type { Branch, SalonService } from '../types'
 
 interface PublicSettings {
   name?: string
@@ -99,6 +99,8 @@ function WhatsAppIcon({ size = 20 }: { size?: number }) {
 export default function LandingPage() {
   const [settings, setSettings] = useState<PublicSettings>(() => readCache('l:settings', FALLBACK_SETTINGS))
   const [services, setServices] = useState<SalonService[]>(() => readCache('l:services', FALLBACK_SERVICES))
+  // Филиалы: пока точка одна, сайт выглядит как раньше; со второй — карточки адресов
+  const [branches, setBranches] = useState<Branch[]>(() => readCache('l:branches', []))
   const [heroOut, setHeroOut] = useState(false)
   const [contactsIn, setContactsIn] = useState(false)
   const heroCtaRef = useRef<HTMLDivElement>(null)
@@ -134,6 +136,12 @@ export default function LandingPage() {
       setServices(sorted)
       try { localStorage.setItem('l:services', JSON.stringify(sorted)) } catch { /* приватный режим */ }
     })
+    fetchPublic<Branch[]>('/branches', 2).then(b => {
+      if (!b) return
+      const active = b.filter(x => x.active !== false)
+      setBranches(active)
+      try { localStorage.setItem('l:branches', JSON.stringify(active)) } catch { /* приватный режим */ }
+    })
   }, [])
 
   const showDock = heroOut && !contactsIn
@@ -151,6 +159,14 @@ export default function LandingPage() {
     token ? bookPath(serviceId) : `/login?next=${encodeURIComponent(bookPath(serviceId))}`
 
   const hours = settings.workingHours || FALLBACK_SETTINGS.workingHours!
+  const multiBranch = branches.length > 1
+  const digitsOf = (p?: string | null) => (p || '').replace(/\D/g, '').replace(/^8(\d{10})$/, '7$1')
+  const branchBookUrl = (b: Branch) => {
+    const path = `/appointments/new?branch=${b.id}`
+    return token ? path : `/login?next=${encodeURIComponent(path)}`
+  }
+  const branchesLabel = (n: number) =>
+    `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'филиал' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'филиала' : 'филиалов'} в Алматы`
   const minPrice = services.length ? Math.min(...services.map(s => Number(s.price))) : null
 
   const waButton = (label: string, extraClass = '') =>
@@ -218,9 +234,11 @@ export default function LandingPage() {
                 {minPrice && <li><Tag size={16} aria-hidden="true" /> <a href="#services">Массаж от {formatPrice(minPrice)}</a></li>}
                 <li>
                   <MapPin size={16} aria-hidden="true" />
-                  {settings.address
-                    ? settings.address
-                    : <a href={MAP_URL} target="_blank" rel="noopener noreferrer">Как добраться — 2ГИС</a>}
+                  {multiBranch
+                    ? <a href="#contacts">{branchesLabel(branches.length)}</a>
+                    : settings.address
+                      ? settings.address
+                      : <a href={MAP_URL} target="_blank" rel="noopener noreferrer">Как добраться — 2ГИС</a>}
                 </li>
               </ul>
             </div>
@@ -359,15 +377,35 @@ export default function LandingPage() {
                   </Link>
                 </div>
               </div>
+              {multiBranch && (
+                <div className="l-branches">
+                  {branches.map(b => {
+                    const d = digitsOf(b.phone)
+                    return (
+                      <article className="l-branch" key={b.id}>
+                        <h3>{b.name}</h3>
+                        {b.address && <p><MapPin size={16} aria-hidden="true" /> {b.address}</p>}
+                        {b.workingHours && <p><Clock size={16} aria-hidden="true" /> {b.workingHours}</p>}
+                        {b.phone && <p><Phone size={16} aria-hidden="true" /> <a href={`tel:+${d}`}>{b.phone}</a></p>}
+                        <div className="l-branch-actions">
+                          <Link className="l-btn l-btn-light" to={branchBookUrl(b)}>Записаться сюда</Link>
+                          {b.mapUrl && <a className="l-btn l-btn-light" href={b.mapUrl} target="_blank" rel="noopener noreferrer">Маршрут в 2ГИС</a>}
+                          {d && <a className="l-btn l-btn-light" href={`https://wa.me/${d}?text=${encodeURIComponent(`Здравствуйте! Хочу записаться в филиал «${b.name}».`)}`} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp филиала ${b.name}`}><WhatsAppIcon size={18} /> WhatsApp</a>}
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
               <div className="l-contacts">
-                {settings.address ? (
+                {multiBranch ? null : settings.address ? (
                   <div className="l-contact"><MapPin size={20} aria-hidden="true" /><div><small>Адрес</small>{settings.address}</div></div>
                 ) : (
                   <a className="l-contact" href={MAP_URL} target="_blank" rel="noopener noreferrer">
                     <MapPin size={20} aria-hidden="true" /><div><small>Адрес</small>Маршрут в 2ГИС</div>
                   </a>
                 )}
-                <div className="l-contact"><Clock size={20} aria-hidden="true" /><div><small>Часы работы</small>{hours}</div></div>
+                {!multiBranch && <div className="l-contact"><Clock size={20} aria-hidden="true" /><div><small>Часы работы</small>{hours}</div></div>}
                 {phoneDigits && (
                   <a className="l-contact" href={`tel:+${phoneDigits}`}>
                     <Phone size={20} aria-hidden="true" /><div><small>Телефон</small>{settings.phone}</div>

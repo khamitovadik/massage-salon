@@ -18,6 +18,7 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const ReviewsPage = lazy(() => import('./pages/ReviewsPage'))
 const BroadcastPage = lazy(() => import('./pages/BroadcastPage'))
 const UsersPage = lazy(() => import('./pages/UsersPage'))
+const BranchesPage = lazy(() => import('./pages/BranchesPage'))
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { token } = getAuth()
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="reviews" element={<ReviewsPage />} />
         <Route path="broadcast" element={<BroadcastPage />} />
         <Route path="users" element={<UsersPage />} />
+        <Route path="branches" element={<BranchesPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
