@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import dayjs from 'dayjs'
 import { createAppointment } from '../api/appointments'
@@ -22,6 +22,7 @@ const SLOT_LABEL: Record<string, string> = {
 
 export default function NewAppointmentPage() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const { user } = getAuth()
   const staff = isStaff(user?.role)
 
@@ -51,6 +52,11 @@ export default function NewAppointmentPage() {
         // Мастер по умолчанию записывает к себе
         const me = e.find(em => em.userId === user?.id)
         if (user?.role === 'EMPLOYEE' && me) setEmployeeId(String(me.id))
+        // Услуга, выбранная на странице салона (?service=id)
+        const preset = params.get('service')
+        if (preset && s.some(sv => String(sv.id) === preset)) setServiceId(preset)
+        // Если мастер один — выбираем его сразу, чтобы окошки появились без лишнего шага
+        if (e.length === 1 && user?.role !== 'EMPLOYEE') setEmployeeId(String(e[0].id))
       })
       .finally(() => setLoading(false))
   }, [])

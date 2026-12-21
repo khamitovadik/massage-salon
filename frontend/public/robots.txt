@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /welcome
+Disallow: /appointments
+Disallow: /subscriptions
+Disallow: /settings
+Disallow: /users
+Disallow: /analytics
+Disallow: /schedule
+Sitemap: https://www.em-del.kz/sitemap.xml

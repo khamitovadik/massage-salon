@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  ArrowRight, Clock, Hand, Instagram, Leaf, MapPin, MessageCircle, Phone, Sparkles, Star, Timer, Users,
+  ArrowRight, CalendarCheck, Clock, Hand, Instagram, Leaf, MapPin, Phone, Sparkles, Star, Users,
 } from 'lucide-react'
-import api from '../api/client'
 import Logo from '../components/Logo'
 import ThemeToggle from '../components/ThemeToggle'
 import { getAuth } from '../store/auth'
@@ -13,45 +12,81 @@ interface PublicSettings {
   name?: string
   address?: string
   phone?: string
+  email?: string
   description?: string
   instagramUrl?: string
   workingHours?: string
 }
 
+// Базовый адрес API без axios: лендинг не тянет клиент кабинета и его перехватчик 401
+const API_BASE = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : '/api'
+
+// Запасные данные: бэкенд на Render может «спать», а гость должен сразу видеть цены и рабочий WhatsApp.
+// Обновлять, когда меняются цены или телефон. Живые данные из API их заменяют.
+const FALLBACK_SETTINGS: PublicSettings = {
+  phone: '+7 747 364 13 96',
+  workingHours: 'Ежедневно 11:00–23:00',
+}
+const FALLBACK_SERVICES: SalonService[] = [
+  { id: 0, name: 'Шейно-воротниковая зона и голова', description: 'Снимает нагрузку с шеи и улучшает кровоснабжение головы', price: 5500, durationMinutes: 25, active: true },
+  { id: 0, name: 'Массаж спины', description: 'При болях в пояснице или между лопатками', price: 7000, durationMinutes: 30, active: true },
+  { id: 0, name: 'Нижняя часть', description: 'Ноги и стопы: при болях в коленях и для кровообращения', price: 8000, durationMinutes: 30, active: true },
+  { id: 0, name: 'Верхняя часть', description: 'Спина, шея, голова и руки: снимает напряжение', price: 11000, durationMinutes: 40, active: true },
+  { id: 0, name: 'Общий массаж: задняя часть', description: 'Спина, шея, голова, руки, ноги и стопы: снимает зажимы', price: 18000, durationMinutes: 60, active: true },
+  { id: 0, name: 'Общий массаж всего тела', description: 'Задняя часть тела, живот и грудной отдел', price: 22000, durationMinutes: 90, active: true },
+]
+
 const DEFAULT_DESCRIPTION =
-  'Классический, расслабляющий и спортивный массаж от опытных мастеров в спокойной атмосфере. ' +
+  'Массаж спины, шеи и всего тела — от 25 минут до полутора часов. ' +
   'Подберём программу под ваше самочувствие и цель.'
 
 const BENEFITS = [
-  { icon: Hand, title: 'Опытные мастера', text: 'Сертифицированные специалисты с многолетней практикой' },
+  { icon: Hand, title: 'Опытные мастера', text: 'Спросим о самочувствии и подстроим технику и нажим под вас' },
   { icon: Leaf, title: 'Натуральные масла', text: 'Гипоаллергенная косметика и чистое бельё для каждого гостя' },
   { icon: Sparkles, title: 'Атмосфера покоя', text: 'Тёплые кабинеты, мягкий свет и спокойная музыка' },
-  { icon: Users, title: 'Абонементы', text: 'Курсы массажа по выгодной цене для вас и близких' },
+  { icon: Users, title: 'Абонементы', text: 'Курс массажа выгоднее разовых визитов' },
 ]
 
-// Рейтинг из карточки 2ГИС — обновлять вручную, когда меняется
+// Рейтинг из карточки 2ГИС — обновлять вручную, когда меняется (проверено 21.12.2026)
 const RATING = { score: '5.0', reviews: 99, url: 'https://2gis.kz/almaty/firm/70000001094543090/tab/reviews' }
+const MAP_URL = 'https://2gis.kz/almaty/firm/70000001094543090'
 
 // Фото с Unsplash (бесплатная лицензия, можно без указания автора). Заменить на фото салона, когда будут.
-const PHOTO = (id: string, w: number) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=75`
+const PHOTO = (id: string, w: number) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=72`
 const HERO_PHOTO = '1600334129128-685c5582fd35' // unsplash.com/photos/SMwCQZWayj0
 const ABOUT_PHOTO = '1745327883508-b6cd32e5dde5' // unsplash.com/photos/7yeqemd-p90
 
 const STEPS = [
-  { title: 'Выберите услугу', text: 'Посмотрите программы и цены — или напишите нам, поможем выбрать.' },
-  { title: 'Забронируйте время', text: 'Свободные окошки мастеров видны онлайн, запись занимает минуту.' },
-  { title: 'Приходите отдыхать', text: 'Мы подготовим кабинет, а вы просто расслабьтесь.' },
+  { title: 'Выберите массаж', text: 'Цены и длительность указаны сразу. Сомневаетесь — напишите, подскажем.' },
+  { title: 'Выберите время', text: 'Напишите в WhatsApp или запишитесь онлайн: регистрация займёт минуту.' },
+  { title: 'Приходите отдыхать', text: 'Кабинет будет готов к вашему приходу, а вы просто расслабьтесь.' },
 ]
 
-// Публичные запросы идут без interceptor'а api-клиента, чтобы 401 не уводил гостя на /login
-async function fetchPublic<T>(path: string): Promise<T | null> {
+function readCache<T>(key: string, fallback: T): T {
   try {
-    const res = await fetch(`${api.defaults.baseURL}${path}`)
-    return res.ok ? await res.json() : null
+    const raw = localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : fallback
   } catch {
-    return null
+    return fallback
   }
 }
+
+// Публичный запрос с повторами: пока Render просыпается, первые попытки могут не дойти
+async function fetchPublic<T>(path: string, tries = 4): Promise<T | null> {
+  for (let i = 0; i < tries; i++) {
+    try {
+      const ctrl = new AbortController()
+      const timer = setTimeout(() => ctrl.abort(), 9000)
+      const res = await fetch(`${API_BASE}${path}`, { signal: ctrl.signal })
+      clearTimeout(timer)
+      if (res.ok) return (await res.json()) as T
+    } catch { /* повторим */ }
+    await new Promise(r => setTimeout(r, 1500 * 2 ** i))
+  }
+  return null
+}
+
+const formatPrice = (n: number) => `${Number(n).toLocaleString('ru-RU')} ₸`
 
 function WhatsAppIcon({ size = 20 }: { size?: number }) {
   return (
@@ -62,57 +97,88 @@ function WhatsAppIcon({ size = 20 }: { size?: number }) {
 }
 
 export default function LandingPage() {
-  const [settings, setSettings] = useState<PublicSettings>({})
-  const [services, setServices] = useState<SalonService[]>([])
-  const [showDock, setShowDock] = useState(false)
+  const [settings, setSettings] = useState<PublicSettings>(() => readCache('l:settings', FALLBACK_SETTINGS))
+  const [services, setServices] = useState<SalonService[]>(() => readCache('l:services', FALLBACK_SERVICES))
+  const [heroOut, setHeroOut] = useState(false)
+  const [contactsIn, setContactsIn] = useState(false)
   const heroCtaRef = useRef<HTMLDivElement>(null)
+  const contactsRef = useRef<HTMLElement>(null)
   const { token } = getAuth()
 
-  // Нижняя панель на телефоне появляется, когда кнопки первого экрана ушли за пределы видимости
+  // Нижняя панель на телефоне: видна, когда кнопки первого экрана ушли, и прячется у блока контактов
   useEffect(() => {
-    const el = heroCtaRef.current
-    if (!el) return
-    const io = new IntersectionObserver(([e]) => setShowDock(!e.isIntersecting))
-    io.observe(el)
-    return () => io.disconnect()
+    const ios: IntersectionObserver[] = []
+    if (heroCtaRef.current) {
+      const io = new IntersectionObserver(([e]) => setHeroOut(!e.isIntersecting))
+      io.observe(heroCtaRef.current)
+      ios.push(io)
+    }
+    if (contactsRef.current) {
+      const io = new IntersectionObserver(([e]) => setContactsIn(e.isIntersecting), { threshold: 0.15 })
+      io.observe(contactsRef.current)
+      ios.push(io)
+    }
+    return () => ios.forEach(io => io.disconnect())
   }, [])
 
   useEffect(() => {
-    fetchPublic<PublicSettings>('/settings').then(s => s && setSettings(s))
-    fetchPublic<SalonService[]>('/services').then(s => s && setServices(s))
+    fetchPublic<PublicSettings>('/settings').then(s => {
+      if (!s) return
+      const merged = { ...FALLBACK_SETTINGS, ...Object.fromEntries(Object.entries(s).filter(([, v]) => v)) }
+      setSettings(merged)
+      try { localStorage.setItem('l:settings', JSON.stringify(merged)) } catch { /* приватный режим */ }
+    })
+    fetchPublic<SalonService[]>('/services').then(s => {
+      if (!s || !s.length) return
+      const sorted = [...s].sort((a, b) => Number(a.price) - Number(b.price))
+      setServices(sorted)
+      try { localStorage.setItem('l:services', JSON.stringify(sorted)) } catch { /* приватный режим */ }
+    })
   }, [])
+
+  const showDock = heroOut && !contactsIn
 
   // wa.me требует международный формат: 8 777… → 7 777…
   const phoneDigits = (settings.phone || '').replace(/\D/g, '').replace(/^8(\d{10})$/, '7$1')
-  const whatsappUrl = phoneDigits
-    ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent('Здравствуйте! Хочу записаться на массаж.')}`
-    : null
-  const bookUrl = token ? '/appointments/new' : '/login'
-  const hours = settings.workingHours || 'Ежедневно 11:00–23:00'
+  const waLink = (text: string) => phoneDigits ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(text)}` : null
+  const whatsappUrl = waLink('Здравствуйте! Хочу записаться на массаж.')
+  const waForService = (s: SalonService) =>
+    waLink(`Здравствуйте! Хочу записаться: «${s.name}», ${s.durationMinutes} мин, ${formatPrice(s.price)}. Подскажите свободное время?`)
+
+  // Гость после входа сразу попадает в запись, с выбранной услугой
+  const bookPath = (serviceId?: number) => `/appointments/new${serviceId ? `?service=${serviceId}` : ''}`
+  const bookUrl = (serviceId?: number) =>
+    token ? bookPath(serviceId) : `/login?next=${encodeURIComponent(bookPath(serviceId))}`
+
+  const hours = settings.workingHours || FALLBACK_SETTINGS.workingHours!
   const minPrice = services.length ? Math.min(...services.map(s => Number(s.price))) : null
 
   const waButton = (label: string, extraClass = '') =>
-    whatsappUrl ? (
+    whatsappUrl && (
       <a className={`l-btn l-btn-wa ${extraClass}`} href={whatsappUrl} target="_blank" rel="noopener noreferrer">
         <WhatsAppIcon /> {label}
       </a>
-    ) : (
-      <span className={`l-btn l-btn-wa is-disabled ${extraClass}`} title="Укажите телефон в настройках салона">
-        <WhatsAppIcon /> {label}
-      </span>
     )
+
+  const ratingLabel = `Рейтинг ${RATING.score} из 5, ${RATING.reviews} отзывов в 2ГИС`
 
   return (
     <div className="landing">
-      <nav className="l-nav">
+      <a className="l-skip" href="#services">Перейти к ценам</a>
+      <nav className="l-nav" aria-label="Основное меню">
         <div className="l-container l-nav-inner">
-          <a href="#top" className="l-nav-brand"><Logo size={34} /> Em.Del.Relaxx</a>
+          <a href="#top" className="l-nav-brand"><Logo size={34} decorative /> Em.Del.Relaxx</a>
           <div className="l-nav-links">
+            <a href="#services">Цены</a>
             <a href="#about">О салоне</a>
-            <a href="#services">Услуги</a>
             <a href="#contacts">Контакты</a>
           </div>
           <div className="l-nav-actions">
+            {phoneDigits && (
+              <a className="l-theme l-nav-call" href={`tel:+${phoneDigits}`} aria-label={`Позвонить: ${settings.phone}`}>
+                <Phone size={17} strokeWidth={1.75} />
+              </a>
+            )}
             <ThemeToggle className="l-theme" />
             <Link className="l-btn l-btn-ghost l-btn-sm" to={token ? '/' : '/login'}>
               {token ? 'Кабинет' : 'Войти'}
@@ -121,172 +187,222 @@ export default function LandingPage() {
         </div>
       </nav>
 
-      <header className="l-hero" id="top">
-        <div className="l-container l-hero-grid">
-          <div className="l-hero-copy">
-            <span className="l-eyebrow">Массажный салон · Алматы</span>
-            <h1 className="l-display">
-              Час тишины<br />и <em>заботы о себе</em>
-            </h1>
-            <p className="l-hero-lead">{settings.description || DEFAULT_DESCRIPTION}</p>
+      <main>
+        <header className="l-hero" id="top">
+          <div className="l-container l-hero-grid">
+            <div className="l-hero-copy">
+              <span className="l-eyebrow l-rise">Массажный салон · Алматы</span>
+              <h1 className="l-display l-rise">
+                Час тишины<br />и <em>заботы о себе</em>
+              </h1>
+              <p className="l-hero-lead l-rise">{settings.description || DEFAULT_DESCRIPTION}</p>
 
-            {/* На телефоне фото и рейтинг идут между текстом и кнопками */}
-            <div className="l-duo">
-              <img src={PHOTO(HERO_PHOTO, 480)} alt="Массаж горячими камнями" loading="eager" />
-              <a className="l-rating" href={RATING.url} target="_blank" rel="noopener noreferrer">
-                <span className="l-stars">{[0, 1, 2, 3, 4].map(i => <Star key={i} size={13} fill="currentColor" strokeWidth={0} />)}</span>
-                <b>{RATING.score}</b>
-                <small>{RATING.reviews} отзывов<br />в 2ГИС</small>
+              {/* На телефоне фото и рейтинг идут между текстом и кнопками */}
+              <div className="l-duo l-rise">
+                <img src={PHOTO(HERO_PHOTO, 560)} alt="" width={280} height={200} loading="lazy" decoding="async" />
+                <a className="l-rating" href={RATING.url} target="_blank" rel="noopener noreferrer" aria-label={ratingLabel}>
+                  <span className="l-stars" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <Star key={i} size={13} fill="currentColor" strokeWidth={0} />)}</span>
+                  <b>{RATING.score}</b>
+                  <small>{RATING.reviews} отзывов<br />в 2ГИС</small>
+                </a>
+              </div>
+
+              <div className="l-hero-cta l-rise" ref={heroCtaRef}>
+                {waButton('Записаться в WhatsApp', 'is-primary-wa')}
+                <Link className="l-btn l-btn-primary" to={bookUrl()}>
+                  <CalendarCheck size={18} /> Онлайн-запись
+                </Link>
+              </div>
+              <ul className="l-hero-facts l-rise">
+                <li><Clock size={16} aria-hidden="true" /> {hours}</li>
+                {minPrice && <li><a href="#services">Массаж от {formatPrice(minPrice)}</a></li>}
+                <li>
+                  <MapPin size={16} aria-hidden="true" />
+                  {settings.address
+                    ? settings.address
+                    : <a href={MAP_URL} target="_blank" rel="noopener noreferrer">Как добраться — 2ГИС</a>}
+                </li>
+              </ul>
+            </div>
+
+            <div className="l-hero-visual">
+              <img
+                className="l-hero-photo"
+                src={PHOTO(HERO_PHOTO, 1100)}
+                srcSet={`${PHOTO(HERO_PHOTO, 700)} 700w, ${PHOTO(HERO_PHOTO, 1100)} 1100w, ${PHOTO(HERO_PHOTO, 1500)} 1500w`}
+                sizes="(max-width: 960px) 480px, 45vw"
+                alt="Спокойный массаж спины"
+                width={520} height={540} loading="lazy" decoding="async"
+              />
+              <a className="l-float l-float-top" href={RATING.url} target="_blank" rel="noopener noreferrer" aria-label={ratingLabel}>
+                <span className="l-float-icon" aria-hidden="true"><Star size={18} fill="currentColor" strokeWidth={0} /></span>
+                <div><strong>{RATING.score} в 2ГИС</strong><small>{RATING.reviews} отзывов гостей</small></div>
               </a>
+              <div className="l-float l-float-bottom">
+                <span className="l-float-icon is-warm" aria-hidden="true"><Clock size={18} /></span>
+                <div><strong>{hours}</strong><small>{minPrice ? `массаж от ${formatPrice(minPrice)}` : 'без выходных'}</small></div>
+              </div>
             </div>
+          </div>
+        </header>
 
-            <div className="l-hero-cta" ref={heroCtaRef}>
-              <Link className="l-btn l-btn-primary" to={bookUrl}>
-                Записаться онлайн <ArrowRight size={18} />
-              </Link>
-              {waButton('Написать в WhatsApp')}
+        <section className="l-section l-section-tint" id="services" aria-labelledby="services-title">
+          <div className="l-container">
+            <div className="l-section-head is-center l-reveal">
+              <span className="l-eyebrow">Услуги и цены</span>
+              <h2 className="l-h2" id="services-title">Меню массажа</h2>
+              <p className="l-section-sub">Цена за сеанс. Не знаете, что выбрать, — напишите, подскажем.</p>
             </div>
-            <ul className="l-hero-facts">
-              <li><Clock size={16} /> {hours}</li>
-              {settings.address && <li><MapPin size={16} /> {settings.address}</li>}
+            <ul className="l-menu">
+              {services.map((s, i) => {
+                const wa = waForService(s)
+                return (
+                  <li key={`${s.id}-${i}`} className="l-menu-row l-reveal">
+                    <div className="l-menu-main">
+                      <div className="l-menu-line">
+                        <h3>{s.name}</h3>
+                        <span className="l-menu-dots" aria-hidden="true" />
+                        <span className="l-menu-price">{formatPrice(s.price)}</span>
+                      </div>
+                      <p className="l-menu-meta">
+                        <span className="l-menu-time">{s.durationMinutes} мин</span>
+                        {s.description && <span>{s.description}</span>}
+                      </p>
+                    </div>
+                    <div className="l-menu-actions">
+                      <Link to={bookUrl(s.id || undefined)} className="l-menu-book">
+                        Выбрать время <ArrowRight size={16} aria-hidden="true" />
+                      </Link>
+                      {wa && (
+                        <a className="l-menu-wa" href={wa} target="_blank" rel="noopener noreferrer" aria-label={`Записаться на «${s.name}» в WhatsApp`}>
+                          <WhatsAppIcon size={18} />
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
             </ul>
           </div>
+        </section>
 
-          <div className="l-hero-visual">
-            <img className="l-hero-photo" src={PHOTO(HERO_PHOTO, 1100)} alt="Массаж горячими камнями" />
-            <a className="l-float l-float-top" href={RATING.url} target="_blank" rel="noopener noreferrer">
-              <span className="l-float-icon"><Star size={18} fill="currentColor" strokeWidth={0} /></span>
-              <div><strong>{RATING.score} в 2ГИС</strong><small>{RATING.reviews} отзывов гостей</small></div>
-            </a>
-            <div className="l-float l-float-bottom">
-              <span className="l-float-icon is-warm"><Clock size={18} /></span>
-              <div><strong>{hours}</strong><small>{minPrice ? `массаж от ${minPrice.toLocaleString('ru-RU')} ₸` : 'без выходных'}</small></div>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <section className="l-section" id="about">
-        <div className="l-container">
-          <div className="l-about">
-            <div className="l-section-head">
-              <span className="l-eyebrow">О салоне</span>
-              <h2 className="l-h2">Забота о теле — без суеты</h2>
-              <p className="l-about-text">
-                Подберём массаж под ваше самочувствие: от лёгкого релакса до глубокой проработки спины.
-                Можно прийти к нам или вызвать мастера на дом.
-              </p>
-            </div>
-            <img className="l-about-photo" src={PHOTO(ABOUT_PHOTO, 900)} alt="Мастер делает массаж спины" loading="lazy" />
-          </div>
-          <div className="l-benefits">
-            {BENEFITS.map(({ icon: Icon, title, text }) => (
-              <div key={title} className="l-benefit">
-                <span className="l-benefit-icon"><Icon size={22} /></span>
-                <strong>{title}</strong>
-                <p>{text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {services.length > 0 && (
-        <section className="l-section l-section-tint" id="services">
+        <section className="l-section" id="about" aria-labelledby="about-title">
           <div className="l-container">
-            <div className="l-section-head">
-              <span className="l-eyebrow">Услуги и цены</span>
-              <h2 className="l-h2">Выберите свою программу</h2>
+            <div className="l-about">
+              <div className="l-section-head l-reveal">
+                <span className="l-eyebrow">О салоне</span>
+                <h2 className="l-h2" id="about-title">Забота о теле — <em>без суеты</em></h2>
+                <p className="l-about-text">
+                  Подберём массаж под ваше самочувствие: от лёгкого релакса до глубокой проработки спины.
+                  Работаем каждый день до 23:00 — можно успеть после работы.
+                </p>
+              </div>
+              <div className="l-about-visual l-reveal">
+                <img className="l-about-photo" src={PHOTO(ABOUT_PHOTO, 900)} alt="Мастер делает массаж спины" width={560} height={360} loading="lazy" decoding="async" />
+              </div>
             </div>
-            <div className="l-services">
-              {services.map(s => (
-                <article key={s.id} className="l-service">
-                  <div className="l-service-top">
-                    <h3>{s.name}</h3>
-                    <span className="l-duration"><Timer size={14} /> {s.durationMinutes} мин</span>
-                  </div>
-                  {s.description && <p>{s.description}</p>}
-                  <div className="l-service-foot">
-                    <span className="l-price">{Number(s.price).toLocaleString('ru-RU')} ₸</span>
-                    <Link to={bookUrl} className="l-service-link">Записаться <ArrowRight size={16} /></Link>
-                  </div>
-                </article>
+            <div className="l-benefits">
+              {BENEFITS.map(({ icon: Icon, title, text }) => (
+                <div key={title} className="l-benefit l-reveal">
+                  <span className="l-benefit-icon" aria-hidden="true"><Icon size={22} strokeWidth={1.75} /></span>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </div>
               ))}
             </div>
           </div>
         </section>
-      )}
 
-      <section className="l-section">
-        <div className="l-container">
-          <div className="l-section-head">
-            <span className="l-eyebrow">Как записаться</span>
-            <h2 className="l-h2">Три простых шага</h2>
+        <section className="l-section l-section-tight" aria-label="Отзывы">
+          <div className="l-container">
+            <a className="l-review-band l-reveal" href={RATING.url} target="_blank" rel="noopener noreferrer">
+              <span className="l-review-score">{RATING.score}</span>
+              <span className="l-review-copy">
+                <span className="l-stars" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <Star key={i} size={16} fill="currentColor" strokeWidth={0} />)}</span>
+                <strong>{RATING.reviews} отзывов гостей в 2ГИС</strong>
+                <small>Почитайте, что пишут после визита</small>
+              </span>
+              <span className="l-review-cta">Читать отзывы <ArrowRight size={16} aria-hidden="true" /></span>
+            </a>
           </div>
-          <ol className="l-steps">
-            {STEPS.map((s, i) => (
-              <li key={s.title} className="l-step">
-                <span className="l-step-num">{String(i + 1).padStart(2, '0')}</span>
-                <strong>{s.title}</strong>
-                <p>{s.text}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
+        </section>
 
-      <section className="l-section" id="contacts">
-        <div className="l-container">
-          <div className="l-cta">
-            <div className="l-cta-copy">
-              <h2 className="l-h2">Ждём вас в гости</h2>
-              <p>Напишите нам — подскажем свободное время и подберём массаж.</p>
-              <div className="l-hero-cta">
-                {waButton('WhatsApp', 'is-on-dark')}
-                <Link className="l-btn l-btn-light" to={bookUrl}>
-                  <MessageCircle size={18} /> Онлайн-запись
-                </Link>
+        <section className="l-section" aria-labelledby="steps-title">
+          <div className="l-container">
+            <div className="l-section-head l-reveal">
+              <span className="l-eyebrow">Как записаться</span>
+              <h2 className="l-h2" id="steps-title">Три простых шага</h2>
+            </div>
+            <ol className="l-steps">
+              {STEPS.map((s, i) => (
+                <li key={s.title} className="l-step l-reveal">
+                  <span className="l-step-num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+                  <h3>{s.title}</h3>
+                  <p>{s.text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="l-section" id="contacts" ref={contactsRef} aria-labelledby="contacts-title">
+          <div className="l-container">
+            <div className="l-cta l-reveal">
+              <div className="l-cta-copy">
+                <span className="l-eyebrow is-light">Контакты</span>
+                <h2 className="l-h2" id="contacts-title">Ждём вас в гости</h2>
+                <p>Напишите нам — подскажем свободное время и подберём массаж.</p>
+                <div className="l-hero-cta">
+                  {waButton('Написать в WhatsApp', 'is-on-dark')}
+                  <Link className="l-btn l-btn-light" to={bookUrl()}>
+                    <CalendarCheck size={18} /> Онлайн-запись
+                  </Link>
+                </div>
+              </div>
+              <div className="l-contacts">
+                {settings.address ? (
+                  <div className="l-contact"><MapPin size={20} aria-hidden="true" /><div><small>Адрес</small>{settings.address}</div></div>
+                ) : (
+                  <a className="l-contact" href={MAP_URL} target="_blank" rel="noopener noreferrer">
+                    <MapPin size={20} aria-hidden="true" /><div><small>Адрес</small>Маршрут в 2ГИС</div>
+                  </a>
+                )}
+                <div className="l-contact"><Clock size={20} aria-hidden="true" /><div><small>Часы работы</small>{hours}</div></div>
+                {phoneDigits && (
+                  <a className="l-contact" href={`tel:+${phoneDigits}`}>
+                    <Phone size={20} aria-hidden="true" /><div><small>Телефон</small>{settings.phone}</div>
+                  </a>
+                )}
+                {settings.instagramUrl && (
+                  <a className="l-contact" href={settings.instagramUrl} target="_blank" rel="noopener noreferrer">
+                    <Instagram size={20} aria-hidden="true" /><div><small>Instagram</small>Наши работы и акции</div>
+                  </a>
+                )}
               </div>
             </div>
-            <div className="l-contacts">
-              {settings.address && (
-                <div className="l-contact"><MapPin size={20} /><div><small>Адрес</small>{settings.address}</div></div>
-              )}
-              <div className="l-contact"><Clock size={20} /><div><small>Часы работы</small>{hours}</div></div>
-              {settings.phone && (
-                <a className="l-contact" href={`tel:+${phoneDigits}`}>
-                  <Phone size={20} /><div><small>Телефон</small>{settings.phone}</div>
-                </a>
-              )}
-              {settings.instagramUrl && (
-                <a className="l-contact" href={settings.instagramUrl} target="_blank" rel="noopener noreferrer">
-                  <Instagram size={20} /><div><small>Instagram</small>Наши работы и акции</div>
-                </a>
-              )}
-            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
       <footer className="l-footer">
         <div className="l-container l-footer-inner">
-          <span className="l-nav-brand"><Logo size={28} /> Em.Del.Relaxx</span>
-          <span>© {new Date().getFullYear()} · Массажный салон</span>
+          <span className="l-nav-brand"><Logo size={28} decorative /> Em.Del.Relaxx</span>
+          <span>© {new Date().getFullYear()} · Массажный салон в Алматы</span>
           <span className="l-credit">
             Сайт создан <a href="https://khamitovadik.github.io" target="_blank" rel="noopener noreferrer"><b>AYI Digital</b></a> · <a href="tel:+77000508690">+7 700 050 86 90</a>
           </span>
         </div>
       </footer>
 
-      <div className={`l-dock${showDock ? ' is-visible' : ''}`}>
-        <Link className="l-btn l-btn-primary" to={bookUrl}>Записаться <ArrowRight size={18} /></Link>
+      <div className={`l-dock${showDock ? ' is-visible' : ''}`} aria-hidden={!showDock}>
+        <Link className="l-btn l-btn-primary" to={bookUrl()} tabIndex={showDock ? 0 : -1}>Записаться <ArrowRight size={18} /></Link>
         {whatsappUrl && (
-          <a className="l-dock-wa" href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label="Написать в WhatsApp">
+          <a className="l-dock-wa" href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label="Написать в WhatsApp" tabIndex={showDock ? 0 : -1}>
             <WhatsAppIcon size={24} />
           </a>
         )}
-        {settings.phone && (
-          <a className="l-dock-call" href={`tel:+${phoneDigits}`} aria-label="Позвонить"><Phone size={22} /></a>
+        {phoneDigits && (
+          <a className="l-dock-call" href={`tel:+${phoneDigits}`} aria-label="Позвонить" tabIndex={showDock ? 0 : -1}><Phone size={22} /></a>
         )}
       </div>
     </div>

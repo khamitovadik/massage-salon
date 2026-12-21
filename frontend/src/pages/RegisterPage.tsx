@@ -1,12 +1,16 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { register } from '../api/auth'
 import { saveAuth } from '../store/auth'
 import AuthLayout from '../components/AuthLayout'
+import { safeNext } from '../utils/next'
 
 export default function RegisterPage() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const next = safeNext(params.get('next'))
+  const nextQuery = next !== '/' ? `?next=${encodeURIComponent(next)}` : ''
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' })
   const [loading, setLoading] = useState(false)
 
@@ -16,7 +20,7 @@ export default function RegisterPage() {
     try {
       const data = await register(form)
       saveAuth(data)
-      navigate('/')
+      navigate(next, { replace: true })
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Ошибка регистрации')
     } finally {
@@ -52,7 +56,7 @@ export default function RegisterPage() {
       </form>
 
       <p className="auth-links">
-        Уже есть аккаунт? <Link to="/login">Войти</Link>
+        Уже есть аккаунт? <Link to={`/login${nextQuery}`}>Войти</Link>
       </p>
     </AuthLayout>
   )

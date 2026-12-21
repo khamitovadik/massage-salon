@@ -1,21 +1,23 @@
+import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { getAuth } from './store/auth'
-import Layout from './components/Layout'
 import LandingPage from './pages/LandingPage'
-import LoginPage from './pages/LoginPage'
-import RegisterPage from './pages/RegisterPage'
-import DashboardPage from './pages/DashboardPage'
-import AppointmentsPage from './pages/AppointmentsPage'
-import NewAppointmentPage from './pages/NewAppointmentPage'
-import SubscriptionsPage from './pages/SubscriptionsPage'
-import ServicesPage from './pages/ServicesPage'
-import EmployeesPage from './pages/EmployeesPage'
-import AnalyticsPage from './pages/AnalyticsPage'
-import SchedulePage from './pages/SchedulePage'
-import SettingsPage from './pages/SettingsPage'
-import ReviewsPage from './pages/ReviewsPage'
-import BroadcastPage from './pages/BroadcastPage'
-import UsersPage from './pages/UsersPage'
+
+const Layout = lazy(() => import('./components/Layout'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const RegisterPage = lazy(() => import('./pages/RegisterPage'))
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const AppointmentsPage = lazy(() => import('./pages/AppointmentsPage'))
+const NewAppointmentPage = lazy(() => import('./pages/NewAppointmentPage'))
+const SubscriptionsPage = lazy(() => import('./pages/SubscriptionsPage'))
+const ServicesPage = lazy(() => import('./pages/ServicesPage'))
+const EmployeesPage = lazy(() => import('./pages/EmployeesPage'))
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'))
+const SchedulePage = lazy(() => import('./pages/SchedulePage'))
+const SettingsPage = lazy(() => import('./pages/SettingsPage'))
+const ReviewsPage = lazy(() => import('./pages/ReviewsPage'))
+const BroadcastPage = lazy(() => import('./pages/BroadcastPage'))
+const UsersPage = lazy(() => import('./pages/UsersPage'))
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { token } = getAuth()
@@ -24,6 +26,8 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
+    // Кабинет грузится отдельно: гость на странице салона не качает весь код админки
+    <Suspense fallback={null}>
     <Routes>
       <Route path="/welcome" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
@@ -44,5 +48,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   )
 }

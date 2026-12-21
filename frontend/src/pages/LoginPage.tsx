@@ -1,12 +1,16 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { login } from '../api/auth'
 import { saveAuth } from '../store/auth'
 import AuthLayout from '../components/AuthLayout'
+import { safeNext } from '../utils/next'
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const next = safeNext(params.get('next'))
+  const nextQuery = next !== '/' ? `?next=${encodeURIComponent(next)}` : ''
   const [form, setForm] = useState({ email: '', password: '' })
   const [loading, setLoading] = useState(false)
 
@@ -16,7 +20,7 @@ export default function LoginPage() {
     try {
       const data = await login(form)
       saveAuth(data)
-      navigate('/')
+      navigate(next, { replace: true })
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Неверный email или пароль')
     } finally {
@@ -25,7 +29,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthLayout title="С возвращением" subtitle="Войдите, чтобы записаться или управлять салоном">
+    <AuthLayout title="С возвращением" subtitle={next.startsWith('/appointments') ? 'Войдите или создайте аккаунт — и сразу выберите время' : 'Войдите, чтобы записаться и видеть свои визиты'}>
       <form onSubmit={handleSubmit}>
         <div className="field">
           <label className="label">Email</label>
@@ -55,7 +59,7 @@ export default function LoginPage() {
       </form>
 
       <p className="auth-links">
-        Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
+        Нет аккаунта? <Link to={`/register${nextQuery}`}>Зарегистрироваться</Link>
       </p>
     </AuthLayout>
   )

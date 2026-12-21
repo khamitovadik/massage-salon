@@ -1,9 +1,10 @@
 // Знак Em.Del.Relaxx: ладонь с ростком. variant="soft" — лавандовый фон для светлых карточек.
-export default function Logo({ size = 40, variant = 'solid' }: { size?: number; variant?: 'solid' | 'soft' }) {
+// decorative — когда рядом уже написано название: скринридер не прочтёт его дважды
+export default function Logo({ size = 40, variant = 'solid', decorative = false }: { size?: number; variant?: 'solid' | 'soft'; decorative?: boolean }) {
   const bg = variant === 'solid' ? 'var(--brand)' : 'var(--brand-light)'
   const fg = variant === 'solid' ? 'var(--on-brand)' : 'var(--brand)'
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-label="Em.Del.Relaxx" role="img" style={{ flexShrink: 0 }}>
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" {...(decorative ? { 'aria-hidden': true } : { 'aria-label': 'Em.Del.Relaxx', role: 'img' })} style={{ flexShrink: 0 }}>
       <rect width="48" height="48" rx="12" fill={bg} />
       <g stroke={fg} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M24 26V15" />
