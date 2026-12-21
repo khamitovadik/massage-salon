@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  ArrowRight, CalendarCheck, Clock, Hand, Instagram, Leaf, MapPin, Phone, Sparkles, Star, Users,
+  ArrowRight, CalendarCheck, Clock, Hand, Instagram, Leaf, MapPin, Phone, Sparkles, Star, Tag, Users,
 } from 'lucide-react'
 import Logo from '../components/Logo'
 import ThemeToggle from '../components/ThemeToggle'
@@ -215,7 +215,7 @@ export default function LandingPage() {
               </div>
               <ul className="l-hero-facts l-rise">
                 <li><Clock size={16} aria-hidden="true" /> {hours}</li>
-                {minPrice && <li><a href="#services">Массаж от {formatPrice(minPrice)}</a></li>}
+                {minPrice && <li><Tag size={16} aria-hidden="true" /> <a href="#services">Массаж от {formatPrice(minPrice)}</a></li>}
                 <li>
                   <MapPin size={16} aria-hidden="true" />
                   {settings.address
@@ -248,7 +248,7 @@ export default function LandingPage() {
 
         <section className="l-section l-section-tint" id="services" aria-labelledby="services-title">
           <div className="l-container">
-            <div className="l-section-head is-center l-reveal">
+            <div className="l-section-head is-center">
               <span className="l-eyebrow">Услуги и цены</span>
               <h2 className="l-h2" id="services-title">Меню массажа</h2>
               <p className="l-section-sub">Цена за сеанс. Не знаете, что выбрать, — напишите, подскажем.</p>
@@ -257,7 +257,7 @@ export default function LandingPage() {
               {services.map((s, i) => {
                 const wa = waForService(s)
                 return (
-                  <li key={`${s.id}-${i}`} className="l-menu-row l-reveal">
+                  <li key={`${s.id}-${i}`} className="l-menu-row">
                     <div className="l-menu-main">
                       <div className="l-menu-line">
                         <h3>{s.name}</h3>
@@ -289,7 +289,7 @@ export default function LandingPage() {
         <section className="l-section" id="about" aria-labelledby="about-title">
           <div className="l-container">
             <div className="l-about">
-              <div className="l-section-head l-reveal">
+              <div className="l-section-head">
                 <span className="l-eyebrow">О салоне</span>
                 <h2 className="l-h2" id="about-title">Забота о теле — <em>без суеты</em></h2>
                 <p className="l-about-text">
@@ -297,13 +297,13 @@ export default function LandingPage() {
                   Работаем каждый день до 23:00 — можно успеть после работы.
                 </p>
               </div>
-              <div className="l-about-visual l-reveal">
+              <div className="l-about-visual">
                 <img className="l-about-photo" src={PHOTO(ABOUT_PHOTO, 900)} alt="Мастер делает массаж спины" width={560} height={360} loading="lazy" decoding="async" />
               </div>
             </div>
             <div className="l-benefits">
               {BENEFITS.map(({ icon: Icon, title, text }) => (
-                <div key={title} className="l-benefit l-reveal">
+                <div key={title} className="l-benefit">
                   <span className="l-benefit-icon" aria-hidden="true"><Icon size={22} strokeWidth={1.75} /></span>
                   <h3>{title}</h3>
                   <p>{text}</p>
@@ -315,7 +315,7 @@ export default function LandingPage() {
 
         <section className="l-section l-section-tight" aria-label="Отзывы">
           <div className="l-container">
-            <a className="l-review-band l-reveal" href={RATING.url} target="_blank" rel="noopener noreferrer">
+            <a className="l-review-band" href={RATING.url} target="_blank" rel="noopener noreferrer">
               <span className="l-review-score">{RATING.score}</span>
               <span className="l-review-copy">
                 <span className="l-stars" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <Star key={i} size={16} fill="currentColor" strokeWidth={0} />)}</span>
@@ -329,13 +329,13 @@ export default function LandingPage() {
 
         <section className="l-section" aria-labelledby="steps-title">
           <div className="l-container">
-            <div className="l-section-head l-reveal">
+            <div className="l-section-head">
               <span className="l-eyebrow">Как записаться</span>
               <h2 className="l-h2" id="steps-title">Три простых шага</h2>
             </div>
             <ol className="l-steps">
               {STEPS.map((s, i) => (
-                <li key={s.title} className="l-step l-reveal">
+                <li key={s.title} className="l-step">
                   <span className="l-step-num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
                   <h3>{s.title}</h3>
                   <p>{s.text}</p>
@@ -347,7 +347,7 @@ export default function LandingPage() {
 
         <section className="l-section" id="contacts" ref={contactsRef} aria-labelledby="contacts-title">
           <div className="l-container">
-            <div className="l-cta l-reveal">
+            <div className="l-cta">
               <div className="l-cta-copy">
                 <span className="l-eyebrow is-light">Контакты</span>
                 <h2 className="l-h2" id="contacts-title">Ждём вас в гости</h2>

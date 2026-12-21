@@ -576,7 +576,7 @@ a.l-float { color: inherit; }
 .l-float-icon.is-warm { background: var(--sand); color: var(--gold); }
 @keyframes l-float { 50% { transform: translateY(-5px); } }
 
-/* Появление первого экрана и секций */
+/* Появление первого экрана */
 @keyframes l-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes l-zoom { from { transform: scale(1.06); } to { transform: none; } }
 .l-rise { animation: l-rise .9s var(--l-ease) both; }
@@ -586,9 +586,6 @@ a.l-float { color: inherit; }
 .l-hero-copy > .l-rise:nth-child(5) { animation-delay: .28s; }
 .l-hero-copy > .l-rise:nth-child(6) { animation-delay: .34s; }
 .l-hero-photo { animation: l-zoom 1.6s var(--l-ease) both; }
-@supports (animation-timeline: view()) {
-  .l-reveal { animation: l-rise linear both; animation-timeline: view(); animation-range: entry 0% cover 22%; }
-}
 
 /* Секции */
 .l-section { padding: 112px 0; }
@@ -724,7 +721,7 @@ a.l-contact:hover { background: rgba(255, 255, 255, .14); }
 }
 [data-theme="dark"] .l-cta { border: 1px solid rgba(200, 169, 122, .22); }
 [data-theme="dark"] .l-hero-photo, [data-theme="dark"] .l-about-photo { filter: sepia(.1) saturate(.85) brightness(.82); }
-[data-theme="dark"] .l-menu-wa, [data-theme="dark"] .l-btn-wa svg { color: #3ddc7e; }
+[data-theme="dark"] .l-menu-wa, [data-theme="dark"] .l-btn-wa:not(.is-primary-wa):not(.is-on-dark) svg { color: #3ddc7e; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
