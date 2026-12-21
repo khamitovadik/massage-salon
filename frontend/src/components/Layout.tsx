@@ -111,7 +111,7 @@ export default function Layout() {
             Помощь и поддержка
           </button>
           <div className="sidebar-credit">
-            Разработка — AYA · <a href="tel:+77000508690">+7 700 050 86 90</a>
+            Сайт создан <a href="https://khamitovadik.github.io" target="_blank" rel="noopener noreferrer">AYI Digital</a> · <a href="tel:+77000508690">+7 700 050 86 90</a>
           </div>
           <div className="user-menu-anchor">
             <button className="sidebar-user" onClick={() => setMenu(m => m === 'side' ? null : 'side')}>
