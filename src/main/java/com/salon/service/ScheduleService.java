@@ -126,6 +126,14 @@ public class ScheduleService {
             .build());
     }
 
+    /** Чья блокировка — чтобы руководитель не удалил перерыв мастера из другого филиала */
+    @Transactional(readOnly = true)
+    public Long blockEmployeeId(Long blockId) {
+        return timeBlockRepo.findById(blockId)
+            .map(b -> b.getEmployee() != null ? b.getEmployee().getId() : null)
+            .orElseThrow(() -> new RuntimeException("Блокировка не найдена"));
+    }
+
     /**
      * Удалить блокировку.
      */

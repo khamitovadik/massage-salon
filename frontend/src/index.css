@@ -976,7 +976,8 @@ a.l-contact:hover { background: rgba(255, 255, 255, .14); }
 }
 
 /* Филиалы на лендинге: показываются только при двух и более точках */
-.l-branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.l-cta-side { display: grid; gap: 12px; min-width: 0; }
+.l-branches { display: grid; grid-template-columns: 1fr; gap: 12px; }
 .l-branch {
   display: grid; gap: 8px; padding: 20px; color: #fbf8f4;
   background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .16); border-radius: 20px;

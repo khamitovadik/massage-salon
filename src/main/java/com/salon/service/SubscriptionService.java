@@ -193,6 +193,8 @@ public class SubscriptionService {
         if (!isAdmin && !isOwner) {
             throw new RuntimeException("Нет доступа к этому абонементу");
         }
+        // Руководитель списывает сеансы только с абонементов своего филиала
+        if (currentUser.getRole() == Role.ADMIN && !isOwner) assertCanManage(subscriptionId, currentUserEmail);
 
         if (sub.getStatus() != SubscriptionStatus.ACTIVE) {
             throw new RuntimeException("Абонемент не активен: " + sub.getStatus());

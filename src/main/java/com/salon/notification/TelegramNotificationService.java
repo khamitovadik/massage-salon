@@ -33,12 +33,13 @@ public class TelegramNotificationService {
             "📅 *Новая запись!*\n" +
             "Клиент: %s (%s)\n" +
             "Услуга: %s\n" +
-            "Время: %s — %s",
+            "Время: %s — %s%s",
             a.getClient().getName(),
             a.getClient().getPhone(),
             a.getService().getName(),
             a.getStartTime().format(FMT),
-            a.getEndTime().format(FMT)
+            a.getEndTime().format(FMT),
+            branchLine(a.getBranch())
         );
 
         Long chatId = a.getEmployee().getUser().getTelegramChatId();

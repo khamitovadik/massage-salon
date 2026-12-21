@@ -137,6 +137,17 @@ public class EmployeeService {
         access.assertCanManage(email, findOrThrow(id));
     }
 
+    /** Записи и клиентов мастера видят владелец, руководитель его филиала и он сам */
+    @Transactional(readOnly = true)
+    public boolean canView(Long id, String email) {
+        return access.canView(email, findOrThrow(id));
+    }
+
+    @Transactional(readOnly = true)
+    public void assertCanView(Long id, String email) {
+        if (!canView(id, email)) throw new org.springframework.security.access.AccessDeniedException("Нет доступа к мастеру");
+    }
+
     /** Один сотрудник по id */
     @Transactional(readOnly = true)
     public EmployeeResponse getById(Long id) {

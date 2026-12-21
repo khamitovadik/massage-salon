@@ -74,7 +74,9 @@ public class ScheduleController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) Long branchId,
             Authentication auth) {
-        boolean staff = auth.getAuthorities().stream().noneMatch(a -> a.getAuthority().equals("ROLE_CLIENT"));
+        // Имена клиентов в окошках видят только те, кому можно смотреть записи этого мастера
+        boolean staff = auth.getAuthorities().stream().noneMatch(a -> a.getAuthority().equals("ROLE_CLIENT"))
+            && employeeService.canView(employeeId, auth.getName());
         return ResponseEntity.ok(scheduleService.getHourlySlots(employeeId, date, staff, branchId));
     }
 
@@ -156,7 +158,9 @@ public class ScheduleController {
      */
     @DeleteMapping("/block/{blockId}")
     @PreAuthorize("hasAnyRole('ADMIN','OWNER')")
-    public ResponseEntity<Void> removeBlock(@PathVariable Long blockId) {
+    public ResponseEntity<Void> removeBlock(@PathVariable Long blockId, Authentication auth) {
+        Long employeeId = scheduleService.blockEmployeeId(blockId);
+        if (employeeId != null) employeeService.assertCanManage(employeeId, auth.getName());
         scheduleService.removeBlock(blockId);
         return ResponseEntity.noContent().build();
     }

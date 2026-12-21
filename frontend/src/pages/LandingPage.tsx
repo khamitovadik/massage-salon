@@ -377,6 +377,7 @@ export default function LandingPage() {
                   </Link>
                 </div>
               </div>
+              <div className="l-cta-side">
               {multiBranch && (
                 <div className="l-branches">
                   {branches.map(b => {
@@ -416,6 +417,7 @@ export default function LandingPage() {
                     <Instagram size={20} aria-hidden="true" /><div><small>Instagram</small>Наши работы и акции</div>
                   </a>
                 )}
+              </div>
               </div>
             </div>
           </div>

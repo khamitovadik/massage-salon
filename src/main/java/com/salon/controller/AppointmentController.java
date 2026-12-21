@@ -22,6 +22,7 @@ public class AppointmentController {
 
     private final AppointmentService appointmentService;
     private final com.salon.service.BranchAccessService access;
+    private final com.salon.service.EmployeeService employeeService;
 
     /**
      * Создать запись — клиент себе; ADMIN/OWNER/EMPLOYEE (мастер) — клиенту по clientId
@@ -85,7 +86,8 @@ public class AppointmentController {
      */
     @GetMapping("/employee/{employeeId}")
     @PreAuthorize("hasAnyRole('ADMIN','OWNER','EMPLOYEE')")
-    public ResponseEntity<List<AppointmentResponse>> byEmployee(@PathVariable Long employeeId) {
+    public ResponseEntity<List<AppointmentResponse>> byEmployee(@PathVariable Long employeeId, Authentication auth) {
+        employeeService.assertCanView(employeeId, auth.getName());
         return ResponseEntity.ok(appointmentService.getByEmployee(employeeId));
     }
 
@@ -162,7 +164,9 @@ public class AppointmentController {
     public ResponseEntity<List<AppointmentResponse>> graphEmployee(
             @PathVariable Long employeeId,
             @RequestParam java.time.LocalDateTime from,
-            @RequestParam java.time.LocalDateTime to) {
+            @RequestParam java.time.LocalDateTime to,
+            Authentication auth) {
+        employeeService.assertCanView(employeeId, auth.getName());
         return ResponseEntity.ok(appointmentService.getEmployeeAppointmentsBetween(employeeId, from, to));
     }
 
@@ -175,7 +179,9 @@ public class AppointmentController {
     public ResponseEntity<List<AppointmentResponse>> scheduleEmployee(
             @PathVariable Long employeeId,
             @RequestParam java.time.LocalDateTime from,
-            @RequestParam java.time.LocalDateTime to) {
+            @RequestParam java.time.LocalDateTime to,
+            Authentication auth) {
+        employeeService.assertCanView(employeeId, auth.getName());
         return ResponseEntity.ok(appointmentService.getConfirmedEmployeeAppointmentsBetween(employeeId, from, to));
     }
 }

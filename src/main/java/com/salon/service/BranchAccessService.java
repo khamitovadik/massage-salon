@@ -25,6 +25,11 @@ public class BranchAccessService {
     private final UserRepository userRepository;
     private final BranchRepository branchRepository;
 
+    /** Салон с одной точкой: руководитель (ADMIN) видит всё, как до появления филиалов */
+    public boolean singleBranch() {
+        return branchRepository.findAllByActiveTrueOrderByIdAsc().size() <= 1;
+    }
+
     public User user(String email) {
         return userRepository.findByEmail(email)
             .orElseThrow(() -> new RuntimeException("Пользователь не найден"));
@@ -44,6 +49,7 @@ public class BranchAccessService {
     @Transactional(readOnly = true)
     public Set<Long> scope(String email, Long branchId) {
         User u = user(email);
+        if (u.getRole() == Role.ADMIN && singleBranch()) return branchId == null ? null : Set.of(branchId);
         if (u.getRole() == Role.ADMIN) {
             Set<Long> mine = managedIds(u.getId());
             if (branchId == null) return mine;
@@ -62,6 +68,7 @@ public class BranchAccessService {
     public void assertManages(String email, Long branchId) {
         User u = user(email);
         if (u.getRole() == Role.OWNER) return;
+        if (u.getRole() == Role.ADMIN && singleBranch()) return;
         if (u.getRole() == Role.ADMIN && branchId != null && managedIds(u.getId()).contains(branchId)) return;
         throw new AccessDeniedException("Нет доступа к филиалу");
     }
@@ -80,18 +87,29 @@ public class BranchAccessService {
         User u = user(email);
         if (u.getRole() == Role.OWNER) return;
         if (u.getRole() == Role.ADMIN) {
-            if (e.getBranches().isEmpty()) return;
+            if (singleBranch() || e.getBranches().isEmpty()) return;
             Set<Long> mine = managedIds(u.getId());
             if (e.getBranches().stream().anyMatch(b -> mine.contains(b.getId()))) return;
         }
         throw new AccessDeniedException("Мастер работает в другом филиале");
     }
 
+    /**
+     * Кто может смотреть записи и клиентов мастера: владелец, руководитель его филиала
+     * и сам мастер (только свои).
+     */
+    @Transactional(readOnly = true)
+    public boolean canView(String email, Employee e) {
+        User u = user(email);
+        if (u.getRole() == Role.EMPLOYEE) return e.getUser() != null && e.getUser().getId().equals(u.getId());
+        try { assertCanManage(email, e); return true; } catch (AccessDeniedException ex) { return false; }
+    }
+
     /** Филиалы, которые пользователь видит в панели управления */
     @Transactional(readOnly = true)
     public List<Branch> visibleBranches(String email) {
         User u = user(email);
-        if (u.getRole() == Role.ADMIN) return branchRepository.findAllByManagers_IdOrderByIdAsc(u.getId());
+        if (u.getRole() == Role.ADMIN && !singleBranch()) return branchRepository.findAllByManagers_IdOrderByIdAsc(u.getId());
         return branchRepository.findAllByOrderByIdAsc();
     }
 }
